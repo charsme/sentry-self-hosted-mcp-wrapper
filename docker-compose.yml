@@ -1,7 +1,18 @@
 services:
   mcp-wrapper:
     build: .
-    ports:
-      - "${PORT:-3000}:3000"
     env_file: .env
     restart: unless-stopped
+    networks:
+      - traefik-public
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.sentry-mcp.rule=Host(`sentry-mcp.internals.diricare.com`)
+      - traefik.http.routers.sentry-mcp.entrypoints=websecure
+      - traefik.http.routers.sentry-mcp.tls=true
+      - traefik.http.routers.sentry-mcp.tls.certresolver=letsencrypt
+      - traefik.http.services.sentry-mcp.loadbalancer.server.port=3000
+
+networks:
+  traefik-public:
+    external: true
