@@ -1,7 +1,7 @@
 # Design: Sentry Self-Hosted MCP Wrapper
 
 **Date:** 2026-04-10  
-**Status:** Approved
+**Status:** Implemented — see amendment below for OAuth addition
 
 ---
 
@@ -189,6 +189,28 @@ npx @sentry/mcp-server@latest \
 
 1. TypeScript source (`src/`)
 2. `Dockerfile` — multi-stage, `node:22-alpine` final image, ARM64-compatible
-3. `docker-compose.yml` — local dev with `.env` file mount
+3. `docker-compose.yml` — Traefik-integrated, `traefik-public` network, auto TLS via letsencrypt
 4. `.env.example`
 5. `README.md` — how it works, how to deploy on EC2, how to register on claude.ai
+
+---
+
+## Amendment: OAuth Discovery (2026-04-11)
+
+**Problem discovered during deployment:** Claude.ai connector registration requires OAuth discovery. The original plain-bearer-token design caused this failure sequence:
+- `POST /` → 401 (no auth)
+- `GET /.well-known/oauth-protected-resource` → 404
+- `GET /.well-known/oauth-authorization-server` → 404
+- `POST /register` → 404
+- Registration fails with 405 error in Claude.ai UI
+
+**Solution added to `src/server/app.ts` and `src/server/auth.ts`:**
+
+1. `401` responses now include `WWW-Authenticate: Bearer resource_metadata=<url>` header
+2. `GET /.well-known/oauth-protected-resource` → OAuth resource metadata
+3. `GET /.well-known/oauth-authorization-server` → OAuth server metadata (points to `/authorize`, `/token`, `/register`)
+4. `POST /register` → dynamic client registration (returns fixed `client_id: "claude"`)
+5. `GET /authorize` → auto-redirects with `code=mcp-auth-code` (no user prompt — single-tenant tool)
+6. `POST /token` → returns `WRAPPER_AUTH_TOKEN` as `access_token`
+
+**Result:** Claude.ai silently completes OAuth, obtains `WRAPPER_AUTH_TOKEN`, and uses it as Bearer on all MCP requests. Auth is enforced (401/403 for missing/wrong tokens). No user interaction needed during connector registration.

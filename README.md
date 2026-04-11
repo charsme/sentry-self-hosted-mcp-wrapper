@@ -80,8 +80,10 @@ curl -s http://localhost:3000/health
 
 1. Go to **claude.ai → Settings → Connectors → Add Custom Connector**
 2. Enter a name (e.g. `Sentry Diricare`) and your public HTTPS URL (e.g. `https://sentry-mcp.diricare.com`)
-3. Claude calls `HEAD /` to validate — the wrapper returns `MCP-Protocol-Version: 2025-06-18`
+3. Claude validates via `HEAD /` and then completes an OAuth flow automatically — no user prompt needed
 4. Once added on web, it syncs automatically to Claude Android
+
+> **Auth note:** The wrapper implements a minimal OAuth server (`/.well-known/oauth-*`, `/authorize`, `/token`). Claude.ai uses this to obtain the `WRAPPER_AUTH_TOKEN` automatically via OAuth authorization-code flow. No manual token entry is required.
 
 ## Environment Variables
 
